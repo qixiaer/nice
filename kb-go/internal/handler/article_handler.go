@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"kb-go/internal/model"
@@ -26,7 +27,11 @@ func (h *ArticleHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.service.CreateArticle(&a); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		status := http.StatusBadRequest
+		if errors.Is(err, model.ErrTitleExists) || errors.Is(err, model.ErrContentTooLong) {
+			status = http.StatusUnprocessableEntity
+		}
+		c.JSON(status, gin.H{"error": err.Error()})
 		return
 	}
 

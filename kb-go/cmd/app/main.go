@@ -1,6 +1,9 @@
 package main
 
 import (
+	"fmt"
+	"log"
+
 	"kb-go/internal/config"
 	"kb-go/internal/handler"
 	"kb-go/internal/model"
@@ -13,32 +16,33 @@ import (
 )
 
 func main() {
-	// 加载配置
 	config.Load()
 
-	// 连接数据库
 	db, err := gorm.Open(sqlite.Open(config.AppConfig.DB.DSN), &gorm.Config{})
 	if err != nil {
-		panic("数据库连接失败: " + err.Error())
+		log.Fatalf("failed to connect database: %v", err)
 	}
 
-	// 自动迁移表结构
 	if err := db.AutoMigrate(&model.Article{}); err != nil {
-		panic("数据库迁移失败: " + err.Error())
+		log.Fatalf("failed to migrate database: %v", err)
 	}
 
-	// 依赖注入
 	repo := repository.NewArticleRepository(db)
 	svc := service.NewArticleService(repo)
 	h := handler.NewArticleHandler(svc)
 
-	// 启动 Gin 服务
 	r := gin.Default()
 	v1 := r.Group("/api/v1")
 	{
 		v1.POST("/articles", h.Create)
-		// 后续可以继续添加其他路由
 	}
 
-	r.Run(":8080")
+	port := config.AppConfig.Server.Port
+	if port == 0 {
+		port = 8080
+	}
+
+	if err := r.Run(fmt.Sprintf(":%d", port)); err != nil {
+		log.Fatalf("failed to start server: %v", err)
+	}
 }
